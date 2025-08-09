@@ -1,0 +1,202 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Location {
+  id          String   @id @default(cuid())
+  name        String
+  address     String
+  city        String
+  state       String
+  zipCode     String
+  phone       String?
+  email       String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  venues Venue[]
+
+  @@map("locations")
+}
+
+model Venue {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  address     String?
+  phone       String?
+  email       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  courts Court[]
+
+  @@map("venues")
+}
+
+enum CourtType {
+  NORMAL
+  VVIP
+}
+
+model Court {
+  id          String    @id @default(cuid())
+  name        String
+  type        CourtType @default(NORMAL)
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  bookings    Booking[]
+  blockedSlots BlockedSlot[]
+  pricingRules PricingRule[]
+
+  @@map("courts")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+model Booking {
+  id               String        @id @default(cuid())
+  customerName     String
+  customerEmail    String
+  customerPhone    String
+  date             DateTime
+  startTime        DateTime
+  endTime          DateTime
+  totalAmount      Float
+  status           BookingStatus @default(PENDING)
+  paymentIntentId  String?
+  confirmationCode String        @unique @default(cuid())
+  qrCode           String?
+  notes            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  courtId String
+  court   Court  @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  payment Payment?
+
+  @@map("bookings")
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  amount          Float
+  currency        String        @default("myr")
+  status          PaymentStatus @default(PENDING)
+  paymentIntentId String        @unique
+  paymentMethodId String?
+  receiptUrl      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  bookingId String  @unique
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model BlockedSlot {
+  id        String   @id @default(cuid())
+  date      DateTime
+  startTime DateTime
+  endTime   DateTime
+  reason    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  courtId String
+  court   Court  @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  @@map("blocked_slots")
+}
+
+enum PricingType {
+  BASE
+  PEAK
+  WEEKEND
+  HOLIDAY
+}
+
+model PricingRule {
+  id          String      @id @default(cuid())
+  name        String
+  type        PricingType
+  price       Float
+  dayOfWeek   Int?        // 0-6 (Sunday-Saturday), null for all days
+  startTime   String?     // HH:MM format
+  endTime     String?     // HH:MM format
+  startDate   DateTime?   // For holiday pricing
+  endDate     DateTime?   // For holiday pricing
+  isActive    Boolean     @default(true)
+  priority    Int         @default(0) // Higher priority rules override lower ones
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  courtId String
+  court   Court  @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  @@map("pricing_rules")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("admin")
+  isActive  Boolean  @default(true)
+  lastLogin DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("admins")
+}
+
+model BookingHold {
+  id               String   @id @default(cuid())
+  courtId          String
+  date             DateTime
+  startTime        DateTime
+  endTime          DateTime
+  customerEmail    String
+  sessionId        String
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  @@unique([courtId, date, startTime, endTime])
+  @@map("booking_holds")
+} 
